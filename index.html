@@ -394,18 +394,27 @@ function sbSave(cfg){
 function sbHeaders(cfg){
   return { apikey: cfg.anonKey, Authorization:'Bearer '+cfg.anonKey, 'Content-Type':'application/json' };
 }
+let sbVersion = null;         // updated_at of the row as we last saw it; a save only lands if it is still current
 async function sbGet(cfg){
-  const r = await fetch(`${cfg.url}/rest/v1/ced_app_state?id=eq.${SB_ROW}&select=data`, { headers:sbHeaders(cfg), cache:'no-store' });
+  const r = await fetch(`${cfg.url}/rest/v1/ced_app_state?id=eq.${SB_ROW}&select=data,updated_at`, { headers:sbHeaders(cfg), cache:'no-store' });
   if(!r.ok) throw new Error('Supabase read failed ('+r.status+')');
   const rows = await r.json();
+  sbVersion = rows.length ? (rows[0].updated_at || null) : null;
   return rows.length && rows[0].data ? JSON.stringify(rows[0].data) : null;
 }
-async function sbSet(cfg, value){
-  const r = await fetch(`${cfg.url}/rest/v1/ced_app_state?id=eq.${SB_ROW}`, {
-    method:'PATCH', headers:Object.assign({Prefer:'return=minimal'}, sbHeaders(cfg)),
+/* Conditional write: only updates the row if nobody has saved since we read it.
+   Returns true when written, false when someone else got there first (caller merges and retries). */
+async function sbSetIfCurrent(cfg, value){
+  const cond = sbVersion ? `updated_at=eq.${encodeURIComponent(sbVersion)}` : 'updated_at=is.null';
+  const r = await fetch(`${cfg.url}/rest/v1/ced_app_state?id=eq.${SB_ROW}&${cond}&select=updated_at`, {
+    method:'PATCH', headers:Object.assign({Prefer:'return=representation'}, sbHeaders(cfg)),
     body: JSON.stringify({ data: JSON.parse(value), updated_at: new Date().toISOString() })
   });
   if(!r.ok) throw new Error('Supabase write failed ('+r.status+')');
+  const rows = await r.json();
+  if(!rows.length) return false;
+  sbVersion = rows[0].updated_at || null;
+  return true;
 }
 
 const DEFAULTS = {
@@ -457,11 +466,11 @@ const STORE = (() => {
       return mem;
     },
     async set(v){
-      if(mode==='supabase'){ await sbSet(cfg, v); if(ls) ls.setItem(KEY, v); return; }   // local copy = offline fallback
-      if(mode==='server'){ await fetch(API_BASE, {method:'PUT', headers:{'Content-Type':'application/json'}, body:v}); return; }
-      if(mode==='shared'){ await window.storage.set(KEY, v, true); return; }
-      if(mode==='local'){ ls.setItem(KEY, v); return; }
-      mem = v;
+      if(mode==='supabase'){ if(!(await sbSetIfCurrent(cfg, v))) return false; if(ls) ls.setItem(KEY, v); return true; }   // local copy = offline fallback
+      if(mode==='server'){ await fetch(API_BASE, {method:'PUT', headers:{'Content-Type':'application/json'}, body:v}); return true; }
+      if(mode==='shared'){ await window.storage.set(KEY, v, true); return true; }
+      if(mode==='local'){ ls.setItem(KEY, v); return true; }
+      mem = v; return true;
     }
   };
 })();
@@ -469,32 +478,101 @@ let storageOK = STORE.mode !== 'memory';
 let lastSync = 0;
 const CHAN = (()=>{ try{ return new BroadcastChannel('ced-attendance'); }catch(e){ return null; } })();
 
+/* Turn whatever is stored into a complete, defaulted state object */
+function normalizeData(d){
+  d = d || {};
+  const st = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), d.settings||{});
+  st.windows     = Object.assign({}, DEFAULTS.windows, d.settings?.windows||{});
+  st.geofence    = Object.assign({}, DEFAULTS.geofence, d.settings?.geofence||{});
+  st.certificate = Object.assign({}, DEFAULTS.certificate, d.settings?.certificate||{});
+  st.invite      = Object.assign({}, INVITE_DEFAULTS, d.settings?.invite||{});
+  st.domains     = Array.isArray(d.settings?.domains) && d.settings.domains.length
+                      ? d.settings.domains.slice() : DEFAULTS.domains.slice();
+  if(!st.adminPin || st.adminPin === 'ced2026') st.adminPin = 'admin123';
+  if(!st.recoveryEmail) st.recoveryEmail = (st.invite && st.invite.contact) || 'ced@annauniv.edu';
+  return { roster: d.roster || [], records: d.records || [], tokens: d.tokens || {}, settings: st };
+}
+const clone = x => JSON.parse(JSON.stringify(x));
+let BASE = null;          // the state as last read from / written to storage; our edits are diffed against it
+
 async function loadDB(){
   try{
     const raw = await STORE.get();
     if(raw){
-      const d = JSON.parse(raw);
-      DB.roster   = d.roster || [];
-      DB.records  = d.records || [];
-      DB.tokens   = d.tokens || {};
-      DB.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), d.settings||{});
-      DB.settings.windows     = Object.assign({}, DEFAULTS.windows, d.settings?.windows||{});
-      DB.settings.geofence    = Object.assign({}, DEFAULTS.geofence, d.settings?.geofence||{});
-      DB.settings.certificate = Object.assign({}, DEFAULTS.certificate, d.settings?.certificate||{});
-      DB.settings.invite      = Object.assign({}, INVITE_DEFAULTS, d.settings?.invite||{});
-      DB.settings.domains     = Array.isArray(d.settings?.domains) && d.settings.domains.length
-                                  ? d.settings.domains.slice()
-                                  : DEFAULTS.domains.slice();
-      if(!DB.settings.adminPin || DB.settings.adminPin === 'ced2026') DB.settings.adminPin = 'admin123';
-      if(!DB.settings.recoveryEmail) DB.settings.recoveryEmail = (DB.settings.invite && DB.settings.invite.contact) || 'ced@annauniv.edu';
+      const n = normalizeData(JSON.parse(raw));
+      DB.roster = n.roster; DB.records = n.records; DB.tokens = n.tokens; DB.settings = n.settings;
     }
+    BASE = clone(DB);
     lastSync = Date.now();
   }catch(e){ /* first run, or storage unavailable */ }
 }
+
+/* ---- merge: keep everyone's changes when two devices save around the same time ----
+   For each item, if THIS device changed it since BASE we keep our version (or our deletion);
+   otherwise we keep whatever is in storage now. So a new attendance entry from another phone
+   is never overwritten by ours, and ours is never overwritten by theirs. */
+function deepEq(a, b){
+  if(a === b) return true;
+  if(a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if(Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if(ka.length !== kb.length) return false;
+  return ka.every(k => deepEq(a[k], b[k]));
+}
+function mergeMaps(base, local, remote){
+  const out = {}, keys = new Set([...Object.keys(remote||{}), ...Object.keys(local||{})]);
+  keys.forEach(k=>{
+    const inB = base && k in base, inL = local && k in local, inR = remote && k in remote;
+    const changed = inL !== inB || (inL && inB && !deepEq(local[k], base[k]));
+    if(changed){ if(inL) out[k] = local[k]; }
+    else if(inR) out[k] = remote[k];
+  });
+  return out;
+}
+function mergeLists(base, local, remote, keyOf){
+  const m = a => new Map((a||[]).map(x => [keyOf(x), x]));
+  const b = m(base), l = m(local), r = m(remote), out = [], seen = new Set();
+  const take = k => {
+    const inB = b.has(k), inL = l.has(k), inR = r.has(k);
+    const changed = inL !== inB || (inL && inB && !deepEq(l.get(k), b.get(k)));
+    if(changed){ if(inL) out.push(l.get(k)); }
+    else if(inR) out.push(r.get(k));
+  };
+  for(const k of r.keys()){ seen.add(k); take(k); }
+  for(const k of l.keys()){ if(!seen.has(k)){ seen.add(k); take(k); } }
+  return out;
+}
+function mergeState(base, local, remote){
+  const merged = {
+    records:  mergeLists(base.records, local.records, remote.records, x => x.id),
+    roster:   mergeLists(base.roster,  local.roster,  remote.roster,  x => phone10(x.phone) || ('n:'+x.name)),
+    tokens:   mergeMaps(base.tokens,   local.tokens,  remote.tokens),
+    settings: mergeMaps(base.settings, local.settings, remote.settings)
+  };
+  return normalizeData(merged);
+}
+
 let saveError = '';
+let saving = 0;
 async function saveDB(){
+  saving++;
   try{
-    await STORE.set(JSON.stringify(DB));
+    let ok = false;
+    for(let attempt = 0; attempt < 6 && !ok; attempt++){
+      if(attempt > 0 || STORE.mode !== 'supabase'){
+        // someone else may have saved since we last read: fetch the latest and lay our changes on top of it
+        if(STORE.mode !== 'memory'){
+          const raw = await STORE.get();
+          const remote = normalizeData(raw ? JSON.parse(raw) : {});
+          const merged = mergeState(BASE || remote, DB, remote);
+          DB.roster = merged.roster; DB.records = merged.records; DB.tokens = merged.tokens; DB.settings = merged.settings;
+          BASE = clone(remote);
+        }
+      }
+      ok = (await STORE.set(JSON.stringify(DB))) !== false;
+    }
+    if(!ok) throw new Error('The record was changed by someone else at the same moment — please try again.');
+    BASE = clone(DB);
     lastSync = Date.now(); saveError = '';
     if(CHAN) CHAN.postMessage('changed');
     return true;
@@ -503,7 +581,7 @@ async function saveDB(){
     storageOK = false;
     if(typeof toast === 'function') toast('Could not save — check your connection and try again.', 'bad');
     return false;
-  }
+  }finally{ saving--; }
 }
 
 /* ---------- 2. Helpers ---------- */
@@ -2384,6 +2462,9 @@ function downloadTemplate(){
   XLSX.writeFile(wb, 'CED_intern_roster_template.xlsx');
 }
 async function loadSample(){
+  if(DB.roster.length || DB.records.length){
+    if(!confirm(`Replace the current roster (${DB.roster.length} interns) and ${DB.records.length} attendance entries with made-up sample data? This cannot be undone.`)) return;
+  }
   const names = [
     ['Sashi Kumar N','FintechBharat','B.Tech Information Technology','Velammal Engineering College','Artificial Intelligence','Dr. G.S. Mahalakshmi'],
     ['Arun Kumar','CleanFutures','B.E. Computer Science','MIT, Anna University','Clean Energy Systems','Dr. R. Selvan'],
@@ -3742,7 +3823,7 @@ let lastStamp = '';
 const stampOf = () => DB.roster.length+':'+DB.records.length+':'+DB.records.reduce((m,r)=>Math.max(m,r.ts||0),0);
 let syncing = false;
 async function syncNow(){
-  if(syncing || STORE.mode==='memory') return;
+  if(syncing || saving || STORE.mode==='memory') return;
   if($('#modalRoot').innerHTML) return;                       // don't yank a form out from under someone
   const el = document.activeElement;
   const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
