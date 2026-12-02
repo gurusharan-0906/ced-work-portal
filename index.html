@@ -75,6 +75,10 @@ a{color:#a8600a}
 .tl{flex:1 1 320px;display:flex;gap:14px;align-items:flex-start;cursor:pointer;color:var(--tx);font-weight:400;font-size:15px}.tl input{width:24px;height:24px;margin-top:1px}
 .tn{font-weight:600}.mt{display:block;margin-top:2px}
 .tq{display:none;align-items:center;gap:14px;flex-wrap:wrap}.tk.on .tq{display:flex}.qt{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--tx);font-size:14px}.qt select{min-width:86px;font-weight:700}
+.stp{display:inline-flex;align-items:stretch;border:1px solid #d6d1c7;border-radius:8px;overflow:hidden;background:#fff}.stp button{border:0;border-radius:0;min-height:40px;width:40px;padding:0;font-size:20px;font-weight:700;color:var(--br)}.stp input{width:70px;min-height:40px;border:0;border-left:1px solid var(--ln);border-right:1px solid var(--ln);border-radius:0;text-align:center;font-weight:700;padding:4px;-moz-appearance:textfield;appearance:textfield}.stp input::-webkit-inner-spin-button,.stp input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.stp input:focus{outline:0;background:#fffcec}
+tr.gh td{background:#f3eee6!important;color:var(--br);font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}tr.sbt td{background:#faf8f5;font-weight:600}
+.gch{align-items:center}.gch>span{font-size:13px;color:var(--mu);font-weight:600;margin-right:2px}
+@media(max-width:860px){table.rt tr.gh{border:0;background:transparent;padding:0;margin:16px 0 6px}table.rt tr.gh td{background:transparent!important;padding:0}table.rt tr.sbt{background:#faf8f5}}
 .ram{font-size:14px;color:var(--okt);white-space:nowrap}.ram .z{color:var(--mu);font-size:13px}
 .nx{display:none;flex-basis:100%;padding-left:38px}.tk.on .nx{display:block}.nx input{width:100%}
 @media(max-width:600px){.nx{padding-left:0}.tq{margin-left:38px}}
@@ -255,8 +259,12 @@ function mig(o){o.allot=o.allot||{};o.cfg=Object.assign({amt:1},o.cfg||{});
   ['A06','A07','A12','A13','A16'].forEach(c=>{if(!o.shared.some(x=>x.c==c&&x.us.includes('vino')&&x.us.includes('sak')))o.shared.push({id:uid(),c,us:['vino','sak'],p:100,pc:{vino:100,sak:100}});['vino','sak'].forEach(u=>{const al=o.allot[u]=o.allot[u]||[];if(!al.some(a=>a.c==c))al.push({c,m:0})})});
   o.cfg['perm:prav']=1;o.cfg['cl:prav|E12']=1;o.cfg['cl:prav|E14']=1;
   const rt=Object.fromEntries(o.tasks.map(t=>[t.c,t.r]));o.logs.forEach(l=>{if(rt[l.c]!=null)l.r=rt[l.c]});o.cfg.alloc3=1}
+ // Dec 2026 update from "CED_CLAIMSHEET_updated_2-12.xlsx": new works E25, E26 (and G16, which the sheet allots to Gurusharan but does not name)
+ // and new allotments – yellow = Multiple, white = Once a month
+ if(!o.cfg.alloc4){[['E25','ASSAM INDUSTRY CHALLENGE Idea Evaluation',3000],['E26','PitchDeck Creation & Submission',4000],['G16','New grant work (G16) – please set name and rate',0]].forEach(([c,n,r])=>{if(!o.tasks.some(t=>t.c==c))o.tasks.push({c,n,r})});o.tasks.sort((a,b)=>a.c<b.c?-1:1);
+  [['sak','E19',1],['guru','E25',1],['guru','E26',1],['guru','G16',0],['prav','E15',1],['prav','E19',1],['arun','E19',1]].forEach(([u,c,m])=>{if(!o.users.some(x=>x.id==u))return;const al=o.allot[u]=o.allot[u]||[],x=al.find(a=>a.c==c);if(x)x.m=m;else al.push({c,m})});o.cfg.alloc4=1}
  return o}
-let S,OK=true,ME=null,PM={},ST={d:today(),m:cur(),tab:'',av:'one',aq:'',mv:'sum',fu:'',fg:'',qs:'',su:'',au:'',srt:'a',ra:0,dr:{},dd:null,du:null,lu:'',wt:'rem',wm:null,wf:'all',wsel:null,wq:[],wqi:0,wdone:{}};
+let S,OK=true,ME=null,PM={},ST={rg:'',d:today(),m:cur(),tab:'',av:'one',aq:'',mv:'sum',fu:'',fg:'',qs:'',su:'',au:'',srt:'a',ra:0,dr:{},dd:null,du:null,lu:'',wt:'rem',wm:null,wf:'all',wsel:null,wq:[],wqi:0,wdone:{}};
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=mig(S||JSON.parse(JSON.stringify(DATA0)));
 try{localStorage.setItem('_t','1');localStorage.removeItem('_t')}catch(e){OK=false}
@@ -276,7 +284,10 @@ const clK=(u,c)=>'cl:'+u+'|'+c,claimOK=(u,c)=>{const v=S.cfg[clK(u,c)];return v=
 function setType(u,perm){if(perm)S.cfg['perm:'+u]=1;else delete S.cfg['perm:'+u];Object.keys(S.cfg).forEach(k=>{if(k.startsWith('cl:'+u+'|'))delete S.cfg[k]})}
 function setCl(u,c,on){const k=clK(u,c);if(!!on===!isPerm(u))delete S.cfg[k];else S.cfg[k]=on?1:0}
 const srt=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0);
-const LG=(u,m)=>S.logs.filter(l=>(!u||l.u==u)&&(!m||l.d.startsWith(m))).sort(srt);
+// g = work group ('' = all, A = CED Office, E = CED Events, G = Grants, P = Projects) – used for group-wise views and reports
+const inG=(c,g)=>!g||String(c)[0]==g,GK=Object.keys(GN),gSuf=g=>g?'_'+GN[g].replace(/\W+/g,'_'):'';
+const LG=(u,m,g)=>S.logs.filter(l=>(!u||l.u==u)&&(!m||l.d.startsWith(m))&&inG(l.c,g)).sort(srt);
+const grpChips=()=>`<div class="chips gch"><span>Show works:</span>${[['','All works'],...Object.entries(GN)].map(([k,l])=>`<button class="${ST.rg==k?'on':''}" data-a="rgp" data-v="${k}">${l}</button>`).join('')}</div>`;
 // Pay rule: yellow (multiple) work = rate × times; other work = rate once per month (first entry of the month carries the amount).
 function payMap(){const M={},seen={};S.logs.slice().sort(srt).forEach(l=>{if(!claimOK(l.u,l.c)){M[l.id]=0;return}const v=l.r*(l.p??100)/100;if(isM(l.u,l.c))M[l.id]=Math.round(l.q*v);else{const k=l.u+'|'+l.c+'|'+l.d.slice(0,7);M[l.id]=seen[k]?0:Math.round(v);seen[k]=1}});return M}
 const amt=l=>PM[l.id]||0,tot=ls=>ls.reduce((s,l)=>s+amt(l),0),cnt=ls=>ls.reduce((s,l)=>s+l.q,0);
@@ -419,8 +430,8 @@ function ramT(c){const o=ST.dr[c];if(!o||!o.q||!claimOK(ME,c))return '';const ex
  return S.logs.some(l=>l.u==ME&&l.c==c&&l.d.startsWith(ST.d.slice(0,7))&&l.d<ST.d)?'<span class="z">Already counted earlier this month</span>':`<b>${inr(r)}</b>`}
 function sumBar(){const e=$('#sm');if(!e)return;const ch=dirty().length,n=Object.values(ST.dr).filter(o=>o.q>0).length,sa=showAmt(),p=sa?dayPay():null;
  e.innerHTML=`<div class="sbx"><span class="sbn"><b>${n}</b> work${n==1?'':'s'} selected</span>${sa?`<span class="sbp">This entry <b>${inr(p.day)}</b></span><span class="sbp">Month total <b>${inr(p.mon)}</b></span>`:''}</div>${ch?`<div class="warn">Not saved yet – press Save</div>`:n?`<div class="okm">${ic('ok',14)} All changes saved</div>`:''}`}
-function upRow(c){const r=document.querySelector(`.tk[data-k="${c}"]`);if(!r)return;const o=ST.dr[c]||{q:0};r.classList.toggle('on',o.q>0);r.classList.toggle('ch',changed(c));const sel=r.querySelector('select[data-q]');if(sel&&o.q>0)sel.value=o.q;const ra=r.querySelector('.ram');if(ra)ra.innerHTML=ramT(c);sumBar()}
-const QO=q=>R1(Math.max(30,q),i=>`<option${i==q?' selected':''}>${i}</option>`);
+function upRow(c,live){const r=document.querySelector(`.tk[data-k="${c}"]`);if(!r)return;const o=ST.dr[c]||{q:0};r.classList.toggle('on',o.q>0);r.classList.toggle('ch',changed(c));const sel=r.querySelector('[data-q]');if(sel&&o.q>0&&!live)sel.value=o.q;const ra=r.querySelector('.ram');if(ra)ra.innerHTML=ramT(c);sumBar()}
+const QMAX=999;
 function userView(){const tabs=[['work','plus','Add Work'],['month','list','My Work']];
  if(!tabs.some(t=>t[0]==ST.tab))ST.tab=tabs[0][0];document.body.classList.toggle('hasbn',tabs.length>1);
  $('#app').innerHTML=`<div class="wrap${pgIn()}"><nav class="seg"${tabs.length<2?' hidden':''}>${tabs.map(([k,i,l])=>`<button class="${ST.tab==k?'on':''}" data-t="${k}">${ic(i,18)}<span>${l}</span></button>`).join('')}</nav>${W[ST.tab]()}</div>`;
@@ -430,32 +441,35 @@ work(){ensureDraft();const d=ST.d,al=(S.allot[ME]||[]).slice().sort((a,b)=>a.c<b
  const row=a=>{const cok=claimOK(ME,a.c),t=T(a.c),o=ST.dr[a.c]||{q:0,n:''},pt=partners(ME,a.c),mq=cnt(ml.filter(l=>l.c==a.c));
   return `<div class="tk${a.m?' ym':''}${pt.length?' sh':''}${o.q?' on':''}${changed(a.c)?' ch':''}" data-k="${a.c}">
   <label class="tl"><input type=checkbox data-ck="${a.c}" ${o.q?'checked':''}><span><span class="tn"><span class="cd">${a.c}</span>${esc(t.n)}</span><span class="mt">${a.m?`<i class="bd y">Multiple${sa&&cok?' · '+inr(t.r)+' per time':''}</i>`:`<i class="bd">Once a month${sa&&cok?' · '+inr(t.r):''}</i>`}${pt.length?`<i class="bd o">Combined with ${esc(pnames(pt))}${share(ME,a.c)!=100?` · your share ${share(ME,a.c)}%`:''}</i>`:''}${mq?`<i class="bd k">This month: ${a.m?mq+' time'+(mq>1?'s':''):'done'}</i>`:''}</span></span></label>
-  <div class="tq">${a.m?`<label class="qt">Times<select data-q="${a.c}" aria-label="Number of times">${QO(o.q||1)}</select></label>`:''}${sa?`<span class="ram">${ramT(a.c)}</span>`:''}</div>
+  <div class="tq">${a.m?`<div class="qt">Times<span class="stp"><button type=button data-a="qstep" data-c="${a.c}" data-s="-1" aria-label="One less">−</button><input type=number data-q="${a.c}" value="${o.q||1}" min=1 max=${QMAX} step=1 inputmode=numeric aria-label="Number of times – type any number"><button type=button data-a="qstep" data-c="${a.c}" data-s="1" aria-label="One more">+</button></span></div>`:''}${sa?`<span class="ram">${ramT(a.c)}</span>`:''}</div>
   <div class="nx"><input data-n="${a.c}" value="${esc(o.n)}" placeholder="Note or Google Drive link (optional)"></div></div>`};
  return PH(`Hello, ${esc(U(ME).name)}`,'Tick the works you have done and press Save. You can add your works every day, or all together at once.',`<label class="wdt">Work date (optional)<input type="date" value="${d}" max="${today()}" data-ch="d" aria-label="Work date"></label>`)+
  `<div class="card">
- <ol class="steps"><li>Tick each work you did</li><li>Yellow work: choose how many times</li><li>Add a note or Drive link (optional)</li><li>Press Save</li></ol>
+ <ol class="steps"><li>Tick each work you did</li><li>Yellow work: type how many times (or use − / +)</li><li>Add a note or Drive link (optional)</li><li>Press Save</li></ol>
  <div class="lgd"><span><i class="sw y"></i>Yellow – Multiple, paid for each time</span><span><i class="sw"></i>White – paid once a month</span><span><i class="sw o"></i>Orange – combined work, partner also gets it</span></div>
  ${Object.entries(grp).map(([g,a])=>`<h4>${g}</h4>${a.map(row).join('')}`).join('')||'<p>No works are allotted to you yet. Please contact the administrator.</p>'}
  <div class="sb"><div id="sm"></div><button class="p" data-a="save">${ic('save',18)}Save work</button></div></div>`},
-month(){const m=mm(),x=LG(ME,m),sa=showAmt();
- return PH(`My Work – ${mn(m)}`,'All the works you have entered this month.',`${mnav()}${showAmt()?`<button data-a="pdf" data-u="${ME}" data-w="1">${ic('dl')}PDF with amount</button>`:''}<button data-a="pdf" data-u="${ME}" data-w="0">${ic('dl')}PDF works only</button>`)+
- `<div class="gr"><div class="st y"><b>${cnt(x)}</b>Works done</div><div class="st b"><b>${regRows(ME,m).filter(r=>r.q).length}</b>Different works</div>${sa?`<div class="st o"><b>${inr(tot(x))}</b>Amount this month</div>`:''}</div>${mvT()}${monthBody(ME,m)}`},
+month(){const m=mm(),g=ST.rg,x=LG(ME,m,g),sa=showAmt();
+ return PH(`My Work – ${mn(m)}`,g?`${GN[g]} works only. Downloads also have only these works.`:'All the works you have entered this month. Choose a group below to see or download one group separately.',`${mnav()}${sa?`<button data-a="pdf" data-u="${ME}" data-w="1">${ic('dl')}PDF with amount</button>`:''}<button data-a="pdf" data-u="${ME}" data-w="0">${ic('dl')}PDF works only</button>${sa?`<button data-a="xlsx" data-u="${ME}" data-w="1">${ic('dl')}Excel with amount</button>`:''}<button data-a="xlsx" data-u="${ME}" data-w="0">${ic('dl')}Excel works only</button>`)+
+ grpChips()+`<div class="gr"><div class="st y"><b>${cnt(x)}</b>Works done</div><div class="st b"><b>${regRows(ME,m,g).filter(r=>r.q).length}</b>Different works</div>${sa?`<div class="st o"><b>${inr(tot(x))}</b>Amount${g?' – '+GN[g]:' this month'}</div>`:''}</div>${mvT()}${monthBody(ME,m,g)}`},
 };
-function regRows(u,m){const ls=LG(u,m),codes=(S.allot[u]||[]).map(a=>a.c);ls.forEach(l=>{if(!codes.includes(l.c))codes.push(l.c)});codes.sort();
+function regRows(u,m,g){const ls=LG(u,m,g),codes=(S.allot[u]||[]).map(a=>a.c).filter(c=>inG(c,g));ls.forEach(l=>{if(!codes.includes(l.c))codes.push(l.c)});codes.sort();
  return codes.map(c=>{const x=ls.filter(l=>l.c==c);return{c,n:T(c).n,m:isM(u,c),q:cnt(x),a:tot(x),ok:claimOK(u,c),r:claimOK(u,c)?T(c).r:0,pt:partners(u,c)}})}
 const mvT=()=>`<div class="chips">${[['sum','Work summary'],['list','Saved entries']].map(([k,l])=>`<button class="${(ST.mv=='list'?'list':'sum')==k?'on':''}" data-a="mvw" data-v="${k}">${l}</button>`).join('')}</div>`;
-const monthBody=(u,m)=>ST.mv=='list'?`<div class="card">${entryList(u,m)}</div>`:`<div class="card"><label class="cb"><input type=checkbox data-tg="ra" ${ST.ra?'checked':''}> Show all allotted works (including works not done)</label>${workSum(u,m,ST.ra)}</div>`;
+const monthBody=(u,m,g)=>ST.mv=='list'?`<div class="card">${entryList(u,m,g)}</div>`:`<div class="card"><label class="cb"><input type=checkbox data-tg="ra" ${ST.ra?'checked':''}> Show all allotted works (including works not done)</label>${workSum(u,m,ST.ra,g)}</div>`;
 // month total of each work – no day columns
-function workSum(u,m,all){const rows=regRows(u,m).filter(r=>all||r.q),ls=LG(u,m),sa=showAmt();if(!rows.length)return '<p class="mu">No work entered in this month yet.</p>';
- return `<div class="tw"><table class="rt"><thead><tr><th>Work</th><th>Pay type</th><th class=r>Times</th>${sa?'<th class=r>Rate</th><th class=r>Amount</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr style="${r.m?'background:#fffcec':r.pt.length?'background:#fff6ea':''}${r.q?'':';color:#a19b91'}"><td><span class="cd">${r.c}</span>${esc(r.n)}${r.pt.length?` <i class="bd o">Combined with ${esc(pnames(r.pt))}</i>`:''}</td><td>${r.m?'<i class="bd y">Multiple</i>':'<i class="bd">Once a month</i>'}</td><td class=r><b>${r.q||'–'}</b></td>${sa?`<td class="r nw">${r.ok?inr(r.r):'–'}</td><td class="r nw"><b>${r.ok&&r.q?inr(r.a):'–'}</b></td>`:''}</tr>`).join('')}<tr class="tt"><td colspan=2>Total</td><td class=r>${cnt(ls)}</td>${sa?`<td></td><td class=r>${inr(tot(ls))}</td>`:''}</tr></tbody></table></div>`}
+function workSum(u,m,all,g){const rows=regRows(u,m,g).filter(r=>all||r.q),ls=LG(u,m,g),sa=showAmt();if(!rows.length)return `<p class="mu">No ${g?GN[g]+' ':''}work entered in this month yet.</p>`;
+ const gs=[...new Set(rows.map(r=>r.c[0]))],multi=gs.length>1,nc=sa?5:3;
+ const tr=r=>`<tr style="${r.m?'background:#fffcec':r.pt.length?'background:#fff6ea':''}${r.q?'':';color:#a19b91'}"><td><span class="cd">${r.c}</span>${esc(r.n)}${r.pt.length?` <i class="bd o">Combined with ${esc(pnames(r.pt))}</i>`:''}</td><td>${r.m?'<i class="bd y">Multiple</i>':'<i class="bd">Once a month</i>'}</td><td class=r><b>${r.q||'–'}</b></td>${sa?`<td class="r nw">${r.ok?inr(r.r):'–'}</td><td class="r nw"><b>${r.ok&&r.q?inr(r.a):'–'}</b></td>`:''}</tr>`;
+ const body=gs.map(k=>{const gl=ls.filter(l=>l.c[0]==k);return (multi?`<tr class="gh"><td colspan=${nc}>${GN[k]||'Other'}</td></tr>`:'')+rows.filter(r=>r.c[0]==k).map(tr).join('')+(multi?`<tr class="sbt"><td colspan=2>${GN[k]||'Other'} – subtotal</td><td class=r>${cnt(gl)}</td>${sa?`<td></td><td class="r nw">${inr(tot(gl))}</td>`:''}</tr>`:'')}).join('');
+ return `<div class="tw"><table class="rt"><thead><tr><th>Work</th><th>Pay type</th><th class=r>Times</th>${sa?'<th class=r>Rate</th><th class=r>Amount</th>':''}</tr></thead><tbody>${body}<tr class="tt"><td colspan=2>${g?GN[g]+' – total':'Total'}</td><td class=r>${cnt(ls)}</td>${sa?`<td></td><td class=r>${inr(tot(ls))}</td>`:''}</tr></tbody></table></div>`}
 // every saved entry, newest first; the date is shown only as small text
-function entryList(u,m){const ls=LG(u,m).slice().reverse(),sa=showAmt();if(!ls.length)return '<p class="mu">No work entered in this month yet.</p>';
+function entryList(u,m,g){const ls=LG(u,m,g).slice().reverse(),sa=showAmt();if(!ls.length)return `<p class="mu">No ${g?GN[g]+' ':''}work entered in this month yet.</p>`;
  return `<div class="dg">${ls.map(l=>`<div class="dl${isM(u,l.c)?' ym':''}"><span class="cd">${l.c}</span><span class="f1">${esc(nm(l))}${l.src=='shared'?` <i class="bd o">Combined – from ${esc(by(l))}</i>`:''}${l.note?`<br><small class="mu">Note: ${lk(l.note)}</small>`:''}<br><small class="mu">Entered for ${fd(l.d)}</small></span>${isM(u,l.c)?`<b>${l.q} ×</b>`:`<span class="mu">${ic('ok',16)}</span>`}${sa?`<span class="dam">${amt(l)?inr(amt(l)):'–'}</span>`:''}${isAd()?'':`<button class="s ib" data-a="goday" data-d="${l.d}" title="Change">${ic('edit',14)}</button>`}</div>`).join('')}</div>`}
 
 /* ---------- admin ---------- */
 const NAV=[['Overview',[['dash','grid','Dashboard']]],['Work',[['claims','list','Work Entries'],['reg','file','Worker Summary']]],['Allotment',[['allot','chk','Work Allotment'],['shared','link','Combined Work Allotment']]],['Reports',[['rep','file','Reports']]],['Communication',[['wa','wa','WhatsApp Messages']]],['Administration',[['tasks','tag','Works & Rates'],['users','users','Workers'],['data','db','Backup & Settings']]]];
-const HELP={dash:'The month at a glance. "No work yet" means the worker has not entered any work in this month.',claims:'Every work entry saved by workers. Filter, correct or delete entries, or add work on behalf of a worker.',reg:'For one worker: every work done in the month, how many times, and the amount.',rep:'Two kinds of report: "with amount" shows works, times, claim and money; "works only" shows the works and the number of times, with no money.',allot:'Which works each worker can see and record. Consultants get money for every allotted work; permanent staff (Praveen) record all their works but get money only for works ticked under "Claim" (done after working hours). "Once" = paid once a month. "Multiple" (yellow) = paid for each time it is done. Use "All workers" to set allotments for everyone on one screen.',tasks:'Add works or change their rates.',shared:'Combined (orange) works are done together by two or more workers. Set each member\'s share of the payment (for example 100% and 50%). When one member saves the work, all members receive it with their own share.',users:'Add workers, change names, passwords, photos and WhatsApp numbers.',wa:'Pick a ready message (or type your own), use placeholders such as {name} or {amount}, choose who should receive it – everyone is selected by default – and send. Each message is personalised for the worker and opens in WhatsApp; you only press Send there. Add WhatsApp numbers in Workers.',data:'Download a backup regularly, restore a backup, and change settings.'};
+const HELP={dash:'The month at a glance. "No work yet" means the worker has not entered any work in this month.',claims:'Every work entry saved by workers. Filter, correct or delete entries, or add work on behalf of a worker.',reg:'For one worker: every work done in the month, how many times, and the amount.',rep:'Two kinds of report: "with amount" shows works, times, claim and money; "works only" shows the works and the number of times, with no money. Use the group buttons to download CED Office, CED Events, Grants or Projects works separately.',allot:'Which works each worker can see and record. Consultants get money for every allotted work; permanent staff (Praveen) record all their works but get money only for works ticked under "Claim" (done after working hours). "Once" = paid once a month. "Multiple" (yellow) = paid for each time it is done. Use "All workers" to set allotments for everyone on one screen.',tasks:'Add works or change their rates.',shared:'Combined (orange) works are done together by two or more workers. Set each member\'s share of the payment (for example 100% and 50%). When one member saves the work, all members receive it with their own share.',users:'Add workers, change names, passwords, photos and WhatsApp numbers.',wa:'Pick a ready message (or type your own), use placeholders such as {name} or {amount}, choose who should receive it – everyone is selected by default – and send. Each message is personalised for the worker and opens in WhatsApp; you only press Send there. Add WhatsApp numbers in Workers.',data:'Download a backup regularly, restore a backup, and change settings.'};
 function adminView(){document.body.classList.remove('hasbn');const all=NAV.flatMap(g=>g[1]);if(!all.some(x=>x[0]==ST.tab))ST.tab='dash';const c=all.find(x=>x[0]==ST.tab);
  $('#app').innerHTML=`<div class="shell"><button class="mnb" data-a="mnu" aria-label="Open menu">${ic(c[1],18)}<span class="mnt">${c[2]}</span><span class="mnm">Menu ${ic('menu',18)}</span></button><nav class="side">${navHTML()}</nav><main class="${pgIn().trim()}">${V[ST.tab]()}</main></div>`}
 const navHTML=()=>NAV.map(([g,it])=>`<h6>${g}</h6>${it.map(([k,i,l])=>`<button class="${ST.tab==k?'on':''}" data-t="${k}">${ic(i)}${l}</button>`).join('')}`).join('');
@@ -470,12 +484,13 @@ dash(){const m=mm(),ls=LG('',m);const rc=S.logs.slice().sort((a,b)=>b.ts-a.ts).s
  <div class="card"><h2>Latest saved work</h2><div class="tw"><table class="rt"><thead><tr><th>Entered for</th><th>Worker</th><th>Work</th><th class=r>Times</th><th>Note</th></tr></thead><tbody>${rc.map(l=>`<tr><td class=nw>${fd(l.d)}</td><td>${esc(U(l.u)?.name)}</td><td><span class="cd">${l.c}</span>${esc(nm(l))}${l.src=='shared'?' <i class="bd o">Shared</i>':''}</td><td class=r>${l.q}</td><td class="nt">${lk(l.note||'')}</td></tr>`).join('')||'<tr><td colspan=5 class=mu>Nothing yet</td></tr>'}</tbody></table></div></div>`},
 claims(){const q=ST.qs.toLowerCase();let ls=LG(ST.fu,mm()).filter(l=>(!ST.fg||l.c[0]==ST.fg)&&(!q||(l.c+nm(l)+(l.note||'')).toLowerCase().includes(q)));if(ST.srt=='d')ls=ls.reverse();
  return PH('Work Entries',mn(mm()),`<button class="p" data-a="addc">${ic('plus')}Add work</button>`)+tipA('claims')+`<div class="bar">${mnav()}<label>Worker<select data-ch="fu"><option value="">All workers</option>${wo(ST.fu,cw())}</select></label><label>Group<select data-ch="fg"><option value="">All groups</option>${Object.entries(GN).map(([k,g])=>opt(k,g,ST.fg)).join('')}</select></label><label>Order<select data-ch="srt">${opt('a','Date – oldest first',ST.srt)}${opt('d','Date – newest first',ST.srt)}</select></label><label>Search<input data-ch="qs" value="${esc(ST.qs)}" placeholder="Work or note, then Enter"></label></div><div class="card">${tbl(ls)}</div>`},
-reg(){const u=ST.su&&U(ST.su)?ST.su:cw()[0]?.id,m=mm(),x=LG(u,m);
- return PH('Worker Summary',`${esc(U(u)?.name)} · ${wtype(u)} · ${mn(m)}`,`<button data-a="pdf" data-u="${u}" data-w="1">${ic('dl')}PDF with amount</button><button data-a="pdf" data-u="${u}" data-w="0">${ic('dl')}PDF works only</button><button data-a="rcsv" data-u="${u}" data-w="1">${ic('dl')}CSV with amount</button><button data-a="rcsv" data-u="${u}" data-w="0">${ic('dl')}CSV works only</button>`)+tipA('reg')+`<div class="bar"><label>Worker<select data-ch="su">${wo(u,cw())}</select></label>${mnav()}</div>
- <div class="gr"><div class="st y"><b>${cnt(x)}</b>Works done</div><div class="st b"><b>${regRows(u,m).filter(r=>r.q).length}</b>Different works</div><div class="st o"><b>${inr(tot(x))}</b>Amount</div></div>${mvT()}${monthBody(u,m)}`},
-rep(){const m=mm();return PH('Reports',mn(m))+tipA('rep')+`<div class="bar">${mnav()}</div>
- <div class="card"><h2>1. Report with amount</h2><p class="mu sm" style="margin-bottom:14px">Every work, pay type (once / multiple), combined work, number of times, <b>claim (yes / no)</b>, rate and <b>amount</b>. Works without claim are listed with no money.</p><div class="bar" style="margin:0"><button class="p" data-a="pdf" data-u="all" data-w="1">${ic('dl')}PDF – with amount</button><button class="p" data-a="xlsx" data-w="1">${ic('dl')}Excel – with amount</button></div></div>
- <div class="card"><h2>2. Report of works only (no amount)</h2><p class="mu sm" style="margin-bottom:14px">Every work, pay type, combined work and the <b>number of times</b> it was done. No money is shown anywhere.</p><div class="bar" style="margin:0"><button data-a="pdf" data-u="all" data-w="0">${ic('dl')}PDF – works only</button><button data-a="xlsx" data-w="0">${ic('dl')}Excel – works only</button></div></div>
+reg(){const u=ST.su&&U(ST.su)?ST.su:cw()[0]?.id,m=mm(),g=ST.rg,x=LG(u,m,g);
+ return PH('Worker Summary',`${esc(U(u)?.name)} · ${wtype(u)} · ${mn(m)}${g?' · '+GN[g]+' only':''}`,`<button data-a="pdf" data-u="${u}" data-w="1">${ic('dl')}PDF with amount</button><button data-a="pdf" data-u="${u}" data-w="0">${ic('dl')}PDF works only</button><button data-a="xlsx" data-u="${u}" data-w="1">${ic('dl')}Excel with amount</button><button data-a="xlsx" data-u="${u}" data-w="0">${ic('dl')}Excel works only</button><button data-a="rcsv" data-u="${u}" data-w="1">${ic('dl')}CSV with amount</button><button data-a="rcsv" data-u="${u}" data-w="0">${ic('dl')}CSV works only</button>`)+tipA('reg')+`<div class="bar"><label>Worker<select data-ch="su">${wo(u,cw())}</select></label>${mnav()}</div>${grpChips()}
+ <div class="gr"><div class="st y"><b>${cnt(x)}</b>Works done</div><div class="st b"><b>${regRows(u,m,g).filter(r=>r.q).length}</b>Different works</div><div class="st o"><b>${inr(tot(x))}</b>Amount</div></div>${mvT()}${monthBody(u,m,g)}`},
+rep(){const m=mm(),g=ST.rg;return PH('Reports',mn(m)+(g?' · '+GN[g]+' only':' · all works, grouped'))+tipA('rep')+`<div class="bar">${mnav()}</div>${grpChips()}
+ <div class="tip" style="background:#fff8ee;border-color:#f3dcb8;color:#6b4a12">${ic('info')}<span>${g?`These reports will contain <b>only ${GN[g]}</b> works. Choose “All works” for the full report.`:'“All works”: each worker’s report is split into <b>CED Office, CED Events, Grants and Projects</b> with a subtotal for each, and the summary shows every group in its own column. Choose one group above to download that group separately.'}</span></div>
+ <div class="card"><h2>1. Report with amount</h2><p class="mu sm" style="margin-bottom:14px">Every work, pay type (once / multiple), combined work, number of times, <b>claim (yes / no)</b>, rate and <b>amount</b>. Works without claim are listed with no money.</p><div class="bar" style="margin:0"><button class="p" data-a="pdf" data-u="all" data-w="1">${ic('dl')}PDF – with amount</button><button class="p" data-a="xlsx" data-u="all" data-w="1">${ic('dl')}Excel – with amount</button><button data-a="rcsv" data-u="all" data-w="1">${ic('dl')}CSV – with amount</button></div></div>
+ <div class="card"><h2>2. Report of works only (no amount)</h2><p class="mu sm" style="margin-bottom:14px">Every work, pay type, combined work and the <b>number of times</b> it was done. No money is shown anywhere.</p><div class="bar" style="margin:0"><button data-a="pdf" data-u="all" data-w="0">${ic('dl')}PDF – works only</button><button data-a="xlsx" data-u="all" data-w="0">${ic('dl')}Excel – works only</button><button data-a="rcsv" data-u="all" data-w="0">${ic('dl')}CSV – works only</button></div></div>
  <p class="mu sm">PDF: summary of all workers, then one page per worker with the month total of every work and a signature line. Excel: a Summary sheet and one sheet per worker – formatted and ready to print. Dates are kept in the system but are not used in the reports.</p>
  `},
 allot(){const mode=ST.av||'one',sw=`<div class="chips"><button class="${mode=='one'?'on':''}" data-a="avm" data-v="one">One worker</button><button class="${mode=='all'?'on':''}" data-a="avm" data-v="all">All workers</button></div>`,lg=`<div class="lgd"><span><i class="sw"></i>Once – paid once a month</span><span><i class="sw y"></i>Multiple – paid for each time</span><span><i class="sw o"></i>Combined work</span><span><i class="sw" style="border:2px dashed #d9776d"></i>No claim (recorded only)</span></div>`;
@@ -539,8 +554,8 @@ avm({v}){ST.av=v;R()},
 mnu(){const m=document.createElement('div');m.className='mo msheet';m.innerHTML=`<div class="md"><div class="mh"><h3>Menu</h3><button class="ib" data-x="1" aria-label="Close">${ic('x')}</button></div><nav class="side sheetnav">${navHTML()}</nav></div>`;document.body.append(m);m.querySelector('[data-x]').onclick=()=>m.remove();m.onclick=e=>{if(e.target==m)m.remove()}},mvw({v}){ST.mv=v;R()},
 goday({d}){go({d,tab:'work'})},
 delc({id}){const l=S.logs.find(x=>x.id==id);if(!l||!confirm('Delete this entry'+(l.src!='shared'&&S.logs.some(x=>x.src=='shared'&&x.lk==l.id)?' and the copies given to the combined partners':'')+'?'))return;removeEntry(l);sv();R()},
-addc(){modal('Add work for a worker',[{k:'u',l:'Worker',t:'select',o:cw().map(u=>[u.id,u.name]),v:ST.fu},{k:'d',l:'Date',t:'date',v:today(),a:`required max="${today()}"`},{k:'c',l:'Work',t:'select',o:S.tasks.map(t=>[t.c,`${t.c} – ${t.n} (₹${t.r})`])},{k:'q',l:'Number of times (used only for Multiple / yellow works)',t:'number',v:1,a:'min=1 max=99'},{k:'t',l:'Note / Drive link',t:'area'}],d=>{const ex=cnt(S.logs.filter(l=>l.u==d.u&&l.d==d.d&&l.c==d.c&&l.src!='shared'));setEntry(d.u,d.d,d.c,ex+Math.max(1,parseInt(d.q)||1),d.t.trim());sv();toast(ex&&isM(d.u,d.c)?'Added to the existing entry':'Saved');R()})},
-edc({id}){const l=S.logs.find(x=>x.id==id);if(!l)return;const m=isM(l.u,l.c);modal('Edit entry',[{k:'d',l:'Date',t:'date',v:l.d,a:'required'}].concat(m?[{k:'q',l:'Number of times',t:'number',v:l.q,a:'min=1 max=99'}]:[]).concat([{k:'r',l:'Rate (₹)',t:'number',v:l.r,a:'min=0'},{k:'p',l:'Credit % (100 = full)',t:'number',v:l.p,a:'min=0 max=100'},{k:'t',l:'Note / Drive link',t:'area',v:l.note}]),d=>{const ks=S.logs.filter(x=>x.src=='shared'&&(x.lk==l.id||x.id==l.lk));l.d=d.d;l.q=m?Math.max(1,parseInt(d.q)||1):1;l.r=num(d.r,0);l.p=Math.min(100,Math.max(0,num(d.p,100)));l.note=d.t.trim();if(l.src!='shared')ks.forEach(k=>{k.d=l.d;k.q=isM(k.u,k.c)?l.q:1});sv();R()})},
+addc(){modal('Add work for a worker',[{k:'u',l:'Worker',t:'select',o:cw().map(u=>[u.id,u.name]),v:ST.fu},{k:'d',l:'Date',t:'date',v:today(),a:`required max="${today()}"`},{k:'c',l:'Work',t:'select',o:S.tasks.map(t=>[t.c,`${t.c} – ${t.n} (₹${t.r})`])},{k:'q',l:'Number of times (used only for Multiple / yellow works)',t:'number',v:1,a:'min=1 max=999'},{k:'t',l:'Note / Drive link',t:'area'}],d=>{const ex=cnt(S.logs.filter(l=>l.u==d.u&&l.d==d.d&&l.c==d.c&&l.src!='shared'));setEntry(d.u,d.d,d.c,ex+Math.min(999,Math.max(1,parseInt(d.q)||1)),d.t.trim());sv();toast(ex&&isM(d.u,d.c)?'Added to the existing entry':'Saved');R()})},
+edc({id}){const l=S.logs.find(x=>x.id==id);if(!l)return;const m=isM(l.u,l.c);modal('Edit entry',[{k:'d',l:'Date',t:'date',v:l.d,a:'required'}].concat(m?[{k:'q',l:'Number of times',t:'number',v:l.q,a:'min=1 max=999'}]:[]).concat([{k:'r',l:'Rate (₹)',t:'number',v:l.r,a:'min=0'},{k:'p',l:'Credit % (100 = full)',t:'number',v:l.p,a:'min=0 max=100'},{k:'t',l:'Note / Drive link',t:'area',v:l.note}]),d=>{const ks=S.logs.filter(x=>x.src=='shared'&&(x.lk==l.id||x.id==l.lk));l.d=d.d;l.q=m?Math.min(999,Math.max(1,parseInt(d.q)||1)):1;l.r=num(d.r,0);l.p=Math.min(100,Math.max(0,num(d.p,100)));l.note=d.t.trim();if(l.src!='shared')ks.forEach(k=>{k.d=l.d;k.q=isM(k.u,k.c)?l.q:1});sv();R()})},
 vw({id}){go({fu:id,tab:'claims'})},vr({id}){go({su:id,tab:'reg'})},back(){if(NV.length)history.back()},
 tf(b){const t=b.c?T(b.c):null;modal(t?'Edit work':'Add work',[{k:'c',l:'Code (e.g. A38). First letter = group: A office, E events, G grants, P projects',v:t?.c,a:t?'readonly':'required'},{k:'n',l:'Work name',v:t?.n,a:'required'},{k:'r',l:'Rate (₹)',t:'number',v:t?t.r:500,a:'min=0'}].concat(t?[{k:'x',l:'Apply new rate to old entries?',t:'select',o:[['n','No – new entries only'],['y','Yes – update all old entries']],v:'n'}]:[]),d=>{const c=d.c.trim().toUpperCase(),n=d.n.trim(),r=num(d.r,0);if(!c||!n)return bad('Code and name are required');
  if(t){t.n=n;t.r=r;if(d.x=='y')S.logs.filter(l=>l.c==c).forEach(l=>l.r=r)}else{if(S.tasks.some(x=>x.c==c))return bad('This code already exists');S.tasks.push({c,n,r})}S.tasks.sort((a,b)=>a.c<b.c?-1:1);sv();R()})},
@@ -574,19 +589,21 @@ cloudoff(){if(!confirm('Disconnect this device from the cloud database? Data sta
 cloudsync(){refresh().then(()=>{toast(CE?'Sync failed: '+CE:'Synced with the cloud',!!CE);R()})},
 rmph({id}){const u=U(id);if(!u)return;delete u.ph;sv();R()},
 delu({id}){const u=U(id);if(!u||!confirm(`Delete ${u.name} and all their work entries?`))return;S.users=S.users.filter(x=>x.id!=id);delete S.allot[id];delete S.cfg['tel:'+id];delete S.cfg['perm:'+id];Object.keys(S.cfg).forEach(k=>{if(k.startsWith('cl:'+id+'|'))delete S.cfg[k]});S.logs=S.logs.filter(l=>l.u!=id);S.shared.forEach(s=>s.us=s.us.filter(x=>x!=id));S.shared=S.shared.filter(s=>s.us.length>1);sv();R()},
-pdf(b){workPdf(b.u=='all'?cw().map(u=>u.id):[b.u],mm(),b.w!='0'&&showAmt())},
-xlsx(b){workXlsx(mm(),b.w!='0')},
-rcsv(b){PM=payMap();const m=mm(),wa=b.w!='0',ids=b.u=='all'?cw().map(u=>u.id):[b.u],rows=[['Worker','Type','Code','Work','Pay type','Combined with','Times'].concat(wa?['Claim','Rate','Amount']:[])];
- ids.forEach(id=>regRows(id,m).filter(r=>r.q).forEach(r=>rows.push([U(id).name,wtype(id),r.c,r.n,r.m?'Multiple':'Once a month',pnames(r.pt),r.q].concat(wa?[r.ok?'Yes':'No',r.ok?r.r:'',r.ok?r.a:'']:[]))));csv(`Work_Summary_${ids.length>1?'All':U(ids[0]).name.replace(/\W+/g,'_')}_${m}${wa?'_with_amount':'_works_only'}.csv`,rows)},
+pdf(b){workPdf(b.u=='all'?cw().map(u=>u.id):[b.u],mm(),b.w!='0'&&showAmt(),ST.rg)},
+xlsx(b){workXlsx(!b.u||b.u=='all'?cw().map(u=>u.id):[b.u],mm(),b.w!='0'&&showAmt(),ST.rg)},
+rgp({v}){ST.rg=v||'';R()},
+qstep({c,s}){const o=ST.dr[c]=ST.dr[c]||{q:0,n:''};o.q=Math.min(QMAX,Math.max(1,(o.q||0)+ +s));upRow(c)},
+rcsv(b){PM=payMap();const m=mm(),g=ST.rg,wa=b.w!='0',ids=b.u=='all'?cw().map(u=>u.id):[b.u],rows=[['Worker','Type','Group','Code','Work','Pay type','Combined with','Times'].concat(wa?['Claim','Rate','Amount']:[])];
+ ids.forEach(id=>regRows(id,m,g).filter(r=>r.q).forEach(r=>rows.push([U(id).name,wtype(id),GN[r.c[0]]||'Other',r.c,r.n,r.m?'Multiple':'Once a month',pnames(r.pt),r.q].concat(wa?[r.ok?'Yes':'No',r.ok?r.r:'',r.ok?r.a:'']:[]))));csv(`Work_Summary_${ids.length>1?'All':U(ids[0]).name.replace(/\W+/g,'_')}${gSuf(g)}_${m}${wa?'_with_amount':'_works_only'}.csv`,rows)},
 exp(){dl('ced_backup_'+today()+'.json',new Blob([JSON.stringify(S)],{type:'application/json'}))},
 rst(){if(confirm('Reset everything to the original data? All saved work will be deleted.')&&confirm('Are you sure? Download a backup first if unsure.')){S=mig(JSON.parse(JSON.stringify(DATA0)));sv();R()}}};
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),t=e.target.closest('[data-t]');if(b&&A[b.dataset.a]){if(b.tagName=='BUTTON')e.preventDefault();A[b.dataset.a](b.dataset)}else if(t){const sh=[...document.querySelectorAll('.msheet')];sh.forEach(x=>{x._pop=1;x.remove()});if(t.dataset.t==ST.tab)return;go({tab:t.dataset.t},sh.length>0)}});
-document.addEventListener('input',e=>{const D=e.target.dataset;if(D.n){const o=ST.dr[D.n]=ST.dr[D.n]||{q:0,n:''};o.n=e.target.value;e.target.closest('.tk').classList.toggle('ch',changed(D.n));sumBar()}else if(D.wm){ST.wm=e.target.value;waRefresh()}});
+document.addEventListener('input',e=>{const D=e.target.dataset;if(D.q){const v=parseInt(e.target.value);if(v>0){const o=ST.dr[D.q]=ST.dr[D.q]||{q:0,n:''};o.q=Math.min(QMAX,v);upRow(D.q,1)}}else if(D.n){const o=ST.dr[D.n]=ST.dr[D.n]||{q:0,n:''};o.n=e.target.value;e.target.closest('.tk').classList.toggle('ch',changed(D.n));sumBar()}else if(D.wm){ST.wm=e.target.value;waRefresh()}});
 document.addEventListener('change',e=>{const t=e.target,D=t.dataset,y=scrollY;
- if(D.ck){const c=D.ck,o=ST.dr[c]=ST.dr[c]||{q:0,n:''};if(t.checked){const sel=document.querySelector(`select[data-q="${c}"]`);o.q=sel?Math.max(1,+sel.value||1):1}else o.q=0;upRow(c);if(t.checked){const n=t.closest('.tk').querySelector('select[data-q]');if(n)n.focus()}}
- else if(D.q){const o=ST.dr[D.q]=ST.dr[D.q]||{q:0,n:''};o.q=Math.max(1,+t.value||1);upRow(D.q)}
+ if(D.ck){const c=D.ck,o=ST.dr[c]=ST.dr[c]||{q:0,n:''};if(t.checked){const sel=document.querySelector(`[data-q="${c}"]`);o.q=sel?Math.min(QMAX,Math.max(1,parseInt(sel.value)||1)):1}else o.q=0;upRow(c)}
+ else if(D.q){const o=ST.dr[D.q]=ST.dr[D.q]||{q:0,n:''};o.q=Math.min(QMAX,Math.max(1,parseInt(t.value)||1));upRow(D.q)}
  else if(D.ch){if(D.ch=='d'){if(!leaveOK()){t.value=ST.d;return}ST.d=!t.value||t.value>today()?today():t.value}else if(D.ch=='m')ST.m=t.value||cur();else ST[D.ch]=t.value;R()}
  else if(D.tg){ST[D.tg]=t.checked?1:0;R();scrollTo(0,y)}
  else if(D.wt){const tp=waTpls().find(x=>x.id==t.value);if(ST.wm!=null&&ST.wm!==(waTpls().find(x=>x.id==ST.wt)||{}).t&&!confirm('Replace the message you typed with the selected ready message?')){t.value=ST.wt;return}ST.wt=t.value;ST.wm=tp?tp.t:'';R();scrollTo(0,y)}
@@ -615,26 +632,42 @@ function pfoot(doc){const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.set
 const safe=s=>String(s??'').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/•/g,'-').replace(/₹/g,'Rs.').replace(/[^\x20-\x7E\xA0-\xFF\n]/g,'?');
 const YEL=[253,243,196],ORA=[253,231,200];
 // wa = true: works, times, claim and money.  wa = false: works and times only (no money anywhere)
-function workPdf(ids,m,wa=true){PM=payMap();const doc=pdfBase();if(!doc||!ids.length)return;const per=mn(m),M={left:30,right:30},kind=wa?'Work Claim Report':'Work Report (works and times)';let first=true;const np=o=>{if(!first)doc.addPage('a4',o||'p');first=false};
- const cw2=id=>cnt(LG(id,m).filter(l=>claimOK(id,l.c)));
- if(ids.length>1){np();const y=phead(doc,`${kind} - ${per}`);doc.setFont('helvetica','bold').setFontSize(11).text('Summary of all workers',30,y);
-  doc.autoTable({startY:y+10,margin:M,head:[['#','Worker','Type','Works done (times)'].concat(wa?['Claim works (times)','Claim amount']:[])],
-   body:ids.map((id,i)=>{const x=LG(id,m);return[i+1,safe(U(id).name),wtype(id),cnt(x)].concat(wa?[cw2(id),P(tot(x))]:[])}),
-   foot:[['','Total','',ids.reduce((s,id)=>s+cnt(LG(id,m)),0)].concat(wa?[ids.reduce((s,id)=>s+cw2(id),0),P(ids.reduce((s,id)=>s+tot(LG(id,m)),0))]:[])],
-   headStyles:HD,footStyles:FT,styles:{...STY,fontSize:10},alternateRowStyles:ALT,columnStyles:{0:{cellWidth:28},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}}})}
- ids.forEach(id=>{const u=U(id),x=LG(id,m),rr=regRows(id,m).filter(r=>r.q);np();const y=phead(doc,`${kind} - ${per}`);
+function workPdf(ids,m,wa=true,g=''){PM=payMap();const doc=pdfBase();if(!doc||!ids.length)return;const per=mn(m),M={left:30,right:30},kind=(wa?'Work Claim Report':'Work Report (works and times)')+(g?' - '+GN[g]:'');let first=true;const np=o=>{if(!first)doc.addPage('a4',o||'p');first=false};
+ const cw2=id=>cnt(LG(id,m,g).filter(l=>claimOK(id,l.c))),NUM={halign:'right'};
+ if(ids.length>1){np();let y=phead(doc,`${kind} - ${per}`);
+  if(g){doc.setFont('helvetica','bold').setFontSize(11).text(`Summary of all workers - ${GN[g]}`,30,y);
+   doc.autoTable({startY:y+10,margin:M,head:[['#','Worker','Type','Works done (times)'].concat(wa?['Claim works (times)','Claim amount']:[])],
+    body:ids.map((id,i)=>{const x=LG(id,m,g);return[i+1,safe(U(id).name),wtype(id),cnt(x)].concat(wa?[cw2(id),P(tot(x))]:[])}),
+    foot:[['','Total','',ids.reduce((s,id)=>s+cnt(LG(id,m,g)),0)].concat(wa?[ids.reduce((s,id)=>s+cw2(id),0),P(ids.reduce((s,id)=>s+tot(LG(id,m,g)),0))]:[])],
+    headStyles:HD,footStyles:FT,styles:{...STY,fontSize:10},alternateRowStyles:ALT,columnStyles:{0:{cellWidth:28},3:NUM,4:NUM,5:NUM}})}
+  else{// all works: one column per group
+   const tb=(lab,f,fmt)=>{doc.setFont('helvetica','bold').setFontSize(11).setTextColor(43,42,40).text(lab,30,y);
+    doc.autoTable({startY:y+8,margin:M,head:[['#','Worker','Type'].concat(GK.map(k=>GN[k]),['Total'])],
+     body:ids.map((id,i)=>[i+1,safe(U(id).name),wtype(id)].concat(GK.map(k=>fmt(f(LG(id,m,k)))),[fmt(f(LG(id,m)))])),
+     foot:[['','Total',''].concat(GK.map(k=>fmt(ids.reduce((s,id)=>s+f(LG(id,m,k)),0))),[fmt(ids.reduce((s,id)=>s+f(LG(id,m)),0))])],
+     headStyles:HD,footStyles:FT,styles:{...STY,fontSize:9},alternateRowStyles:ALT,columnStyles:{0:{cellWidth:24},3:NUM,4:NUM,5:NUM,6:NUM,7:NUM}});y=doc.lastAutoTable.finalY+30};
+   tb('Works done (times) - by group',cnt,v=>v);if(wa)tb('Claim amount - by group',tot,P)}}
+ ids.forEach(id=>{const u=U(id),x=LG(id,m,g),rr=regRows(id,m,g).filter(r=>r.q);np();const y=phead(doc,`${kind} - ${per}`);
   doc.setFont('helvetica','bold').setFontSize(14).setTextColor(43,42,40).text(safe(u.name),30,y);
-  doc.setFont('helvetica','normal').setFontSize(9.5).setTextColor(111,106,98).text(`${wtype(id)}   |   Period: ${per}   |   Works done: ${cnt(x)} time${cnt(x)==1?'':'s'}${wa?`   |   Claim amount: ${P(tot(x))}`:''}`,30,y+15);doc.setTextColor(43,42,40);
-  const head=wa?['Code','Work','Pay type','Combined with','Claim','Times','Rate','Amount']:['Code','Work','Pay type','Combined with','Times'];
-  const body=rr.map(r=>{const b=[r.c,safe(r.n),r.m?'Multiple':'Once a month',safe(pnames(r.pt))||'-'];return wa?b.concat([r.ok?'Yes':'No',r.q,r.ok?P(r.r):'-',r.ok?P(r.a):'-']):b.concat([r.q])});
-  if(!body.length)body.push(['','No work recorded in this month'].concat(Array(head.length-2).fill('')));
-  doc.autoTable({startY:y+26,margin:M,head:[head],body,foot:[wa?['','Total','','','',cnt(x),'',P(tot(x))]:['','Total','','',cnt(x)]],headStyles:HD,footStyles:FT,styles:STY,alternateRowStyles:ALT,
+  doc.setFont('helvetica','normal').setFontSize(9.5).setTextColor(111,106,98).text(`${wtype(id)}   |   Period: ${per}${g?'   |   '+GN[g]:''}   |   Works done: ${cnt(x)} time${cnt(x)==1?'':'s'}${wa?`   |   Claim amount: ${P(tot(x))}`:''}`,30,y+15);doc.setTextColor(43,42,40);
+  const head=wa?['Code','Work','Pay type','Combined with','Claim','Times','Rate','Amount']:['Code','Work','Pay type','Combined with','Times'],NC=head.length;
+  const rowOf=r=>{const b=[r.c,safe(r.n),r.m?'Multiple':'Once a month',safe(pnames(r.pt))||'-'];return wa?b.concat([r.ok?'Yes':'No',r.q,r.ok?P(r.r):'-',r.ok?P(r.a):'-']):b.concat([r.q])};
+  const gs=[...new Set(rr.map(r=>r.c[0]))],multi=gs.length>1,body=[],meta=[];
+  gs.forEach(k=>{const gl=x.filter(l=>l.c[0]==k),gn=GN[k]||'Other';
+   if(multi){meta.push({t:'h'});body.push([{content:gn.toUpperCase(),colSpan:NC}])}
+   rr.filter(r=>r.c[0]==k).forEach(r=>{meta.push({t:'r',r});body.push(rowOf(r))});
+   if(multi){meta.push({t:'s'});body.push(wa?['',gn+' - subtotal','','','',cnt(gl),'',P(tot(gl))]:['',gn+' - subtotal','','',cnt(gl)])}});
+  if(!body.length)body.push(['',g?`No ${GN[g]} work recorded in this month`:'No work recorded in this month'].concat(Array(NC-2).fill('')));
+  doc.autoTable({startY:y+26,margin:M,head:[head],body,foot:[wa?['',g?GN[g]+' - total':'Total','','','',cnt(x),'',P(tot(x))]:['',g?GN[g]+' - total':'Total','','',cnt(x)]],headStyles:HD,footStyles:FT,styles:STY,alternateRowStyles:ALT,
    columnStyles:wa?{0:{cellWidth:34},2:{cellWidth:62},3:{cellWidth:72},4:{cellWidth:36,halign:'center'},5:{cellWidth:36,halign:'right'},6:{cellWidth:58,halign:'right'},7:{cellWidth:62,halign:'right'}}:{0:{cellWidth:34},2:{cellWidth:72},3:{cellWidth:110},4:{cellWidth:44,halign:'right'}},
-   didParseCell:h=>{const r=rr[h.row.index];if(h.section=='body'&&r){if(r.m)h.cell.styles.fillColor=YEL;else if(r.pt.length)h.cell.styles.fillColor=ORA}}});
+   didParseCell:h=>{if(h.section!='body')return;const mt=meta[h.row.index];if(!mt)return;
+    if(mt.t=='h'){h.cell.styles.fillColor=[243,238,230];h.cell.styles.textColor=[90,74,54];h.cell.styles.fontStyle='bold';h.cell.styles.fontSize=8.5}
+    else if(mt.t=='s'){h.cell.styles.fillColor=[250,248,245];h.cell.styles.fontStyle='bold'}
+    else if(mt.r.m)h.cell.styles.fillColor=YEL;else if(mt.r.pt.length)h.cell.styles.fillColor=ORA}});
   doc.setFont('helvetica','normal').setFontSize(8).setTextColor(111,106,98).text('Yellow = Multiple (paid for each time).  Orange = combined work.'+(wa?'  Claim "No" = recorded only, no money.':''),30,doc.lastAutoTable.finalY+12);doc.setTextColor(43,42,40);
   sign(doc,['Worker signature']);
-});
- pfoot(doc);doc.save(`${wa?'Work_Claim':'Work_Report'}_${ids.length>1?'All_Workers':U(ids[0]).name.replace(/\W+/g,'_')}_${m}${wa?'_with_amount':'_works_only'}.pdf`)}
+ });
+ pfoot(doc);doc.save(`${wa?'Work_Claim':'Work_Report'}_${ids.length>1?'All_Workers':U(ids[0]).name.replace(/\W+/g,'_')}${gSuf(g)}_${m}${wa?'_with_amount':'_works_only'}.pdf`)}
 
 /* ---------- Excel (.xlsx) writer – built in, formatted, works without internet ---------- */
 const XW=(()=>{const CT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CT[n]=c>>>0}
@@ -667,25 +700,38 @@ const XW=(()=>{const CT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(
    ['xl/styles.xml',STYLES]].concat(sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheet(s)])))}
  return{book,col}})();
 // Report workbook: Summary and one sheet per worker (month totals of every work)
-function workXlsx(m,wa){PM=payMap();const ids=cw().map(u=>u.id),per=mn(m),kind=wa?'Work Claim Report':'Work Report (works and times only)',S2=[],C=XW.col;
- const cw2=id=>cnt(LG(id,m).filter(l=>claimOK(id,l.c))),tc=(v,s)=>({v,s});
- // Summary
- {const h=['S.No','Worker','Type','Works done (times)'].concat(wa?['Claim works (times)','Claim amount']:[]),n=h.length,rows=[[tc(`${kind} – ${per}`,'T')],[tc(wa?'Works, times, claim and amount for every worker.':'Works and number of times for every worker. No amounts are shown.','I')],null,h.map(v=>tc(v,'h'))];
-  ids.forEach((id,i)=>{const x=LG(id,m);rows.push([tc(i+1,'c'),U(id).name,wtype(id),cnt(x)].concat(wa?[cw2(id),tc(tot(x),'m')]:[]))});
-  rows.push([tc('','lt'),tc('Total','lt'),tc('','lt'),tc(ids.reduce((s,id)=>s+cnt(LG(id,m)),0),'nt')].concat(wa?[tc(ids.reduce((s,id)=>s+cw2(id),0),'nt'),tc(ids.reduce((s,id)=>s+tot(LG(id,m)),0),'mt')]:[]));
-  S2.push({name:'Summary',cols:[7,26,18,18,18,16].slice(0,n),rows,merges:[`A1:${C(n-1)}1`,`A2:${C(n-1)}2`],ht:{0:24,3:32}})}
+function workXlsx(ids,m,wa,g=''){PM=payMap();if(!ids.length)return;const per=mn(m),kind=(wa?'Work Claim Report':'Work Report (works and times only)')+(g?' – '+GN[g]:''),S2=[],C=XW.col;
+ const cw2=id=>cnt(LG(id,m,g).filter(l=>claimOK(id,l.c))),tc=(v,s)=>({v,s});
+ // Summary (only when more than one worker)
+ if(ids.length>1){const rows=[],mg=[],ht={};
+  if(g){const h=['S.No','Worker','Type','Works done (times)'].concat(wa?['Claim works (times)','Claim amount']:[]),n=h.length;
+   rows.push([tc(`${kind} – ${per}`,'T')],[tc(wa?'Works, times, claim and amount for every worker.':'Works and number of times for every worker. No amounts are shown.','I')],null,h.map(v=>tc(v,'h')));
+   ids.forEach((id,i)=>{const x=LG(id,m,g);rows.push([tc(i+1,'c'),U(id).name,wtype(id),cnt(x)].concat(wa?[cw2(id),tc(tot(x),'m')]:[]))});
+   rows.push([tc('','lt'),tc('Total','lt'),tc('','lt'),tc(ids.reduce((s,id)=>s+cnt(LG(id,m,g)),0),'nt')].concat(wa?[tc(ids.reduce((s,id)=>s+cw2(id),0),'nt'),tc(ids.reduce((s,id)=>s+tot(LG(id,m,g)),0),'mt')]:[]));
+   S2.push({name:'Summary',cols:[7,26,18,18,18,16].slice(0,n),rows,merges:[`A1:${C(n-1)}1`,`A2:${C(n-1)}2`],ht:{0:24,3:32}})}
+  else{const n=4+GK.length;rows.push([tc(`${kind} – ${per}`,'T')]);mg.push(`A1:${C(n-1)}1`);ht[0]=24;
+   rows.push([tc('Every group (CED Office, CED Events, Grants, Projects) in its own column.','I')]);mg.push(`A2:${C(n-1)}2`);
+   const tb=(lab,f,st)=>{rows.push(null);rows.push([tc(lab,'S')]);ht[rows.length]=32;rows.push(['S.No','Worker','Type'].concat(GK.map(k=>GN[k]),['Total']).map(v=>tc(v,'h')));
+    ids.forEach((id,i)=>rows.push([tc(i+1,'c'),U(id).name,wtype(id)].concat(GK.map(k=>tc(f(LG(id,m,k)),st)),[tc(f(LG(id,m)),st)])));
+    rows.push([tc('','lt'),tc('Total','lt'),tc('','lt')].concat(GK.map(k=>tc(ids.reduce((s,id)=>s+f(LG(id,m,k)),0),st+'t')),[tc(ids.reduce((s,id)=>s+f(LG(id,m)),0),st+'t')]))};
+   tb('Works done (times) – by group',cnt,'n');if(wa)tb('Claim amount – by group',tot,'m');
+   S2.push({name:'Summary',cols:[7,24,18].concat(GK.map(()=>15),[14]),rows,merges:mg,ht,land:1})}}
  // one sheet per worker
- ids.forEach(id=>{const u=U(id),x=LG(id,m),rr=regRows(id,m).filter(r=>r.q),n=wa?9:6,rows=[],mg=[],ht={};
+ ids.forEach(id=>{const u=U(id),x=LG(id,m,g),rr=regRows(id,m,g).filter(r=>r.q),n=wa?9:6,rows=[],mg=[],ht={};
   const H=a=>{ht[rows.length]=30;rows.push(a.map(v=>tc(v,'h')))};
   rows.push([tc(`${u.name} – ${per}`,'T')]);mg.push(`A1:${C(n-1)}1`);ht[0]=24;
   rows.push([tc(`${wtype(id)}  ·  ${kind}  ·  Works done: ${cnt(x)} time${cnt(x)==1?'':'s'}${wa?`  ·  Claim amount: ${inr(tot(x))}`:''}`,'I')]);mg.push(`A2:${C(n-1)}2`);rows.push(null);
-  rows.push([tc('Work summary','S')]);H(['S.No','Code','Work','Pay type','Combined with','Times'].concat(wa?['Claim','Rate','Amount']:[]));
-  if(!rr.length)rows.push([tc('','l'),tc('','l'),tc('No work recorded in this month','l')]);
-  rr.forEach((r,i)=>{const f=r.m?'y':r.pt.length?'o':'';rows.push([tc(i+1,'c'+f),tc(r.c,'c'+f),tc(r.n,'l'+f),tc(r.m?'Multiple':'Once a month','c'+f),tc(pnames(r.pt)||'–','l'+f),tc(r.q,'n'+f)].concat(wa?[tc(r.ok?'Yes':'No','c'+f),r.ok?tc(r.r,'m'+f):tc('–','c'+f),r.ok?tc(r.a,'m'+f):tc('–','c'+f)]:[]))});
-  rows.push([tc('','lt'),tc('','lt'),tc('Total','lt'),tc('','lt'),tc('','lt'),tc(cnt(x),'nt')].concat(wa?[tc('','lt'),tc('','lt'),tc(tot(x),'mt')]:[]));
+  rows.push([tc(g?GN[g]+' – work summary':'Work summary','S')]);H(['S.No','Code','Work','Pay type','Combined with','Times'].concat(wa?['Claim','Rate','Amount']:[]));
+  if(!rr.length)rows.push([tc('','l'),tc('','l'),tc(g?`No ${GN[g]} work recorded in this month`:'No work recorded in this month','l')]);
+  const gs=[...new Set(rr.map(r=>r.c[0]))],multi=gs.length>1;let i=0;
+  gs.forEach(k=>{const gl=x.filter(l=>l.c[0]==k),gn=GN[k]||'Other';
+   if(multi){rows.push([tc(gn,'S')]);mg.push(`A${rows.length}:${C(n-1)}${rows.length}`);ht[rows.length-1]=22}
+   rr.filter(r=>r.c[0]==k).forEach(r=>{const f=r.m?'y':r.pt.length?'o':'';i++;rows.push([tc(i,'c'+f),tc(r.c,'c'+f),tc(r.n,'l'+f),tc(r.m?'Multiple':'Once a month','c'+f),tc(pnames(r.pt)||'–','l'+f),tc(r.q,'n'+f)].concat(wa?[tc(r.ok?'Yes':'No','c'+f),r.ok?tc(r.r,'m'+f):tc('–','c'+f),r.ok?tc(r.a,'m'+f):tc('–','c'+f)]:[]))});
+   if(multi)rows.push([tc('','lg'),tc('','lg'),tc(gn+' – subtotal','lg'),tc('','lg'),tc('','lg'),tc(cnt(gl),'ng')].concat(wa?[tc('','lg'),tc('','lg'),tc(tot(gl),'mg')]:[]))});
+  rows.push([tc('','lt'),tc('','lt'),tc(g?GN[g]+' – total':'Total','lt'),tc('','lt'),tc('','lt'),tc(cnt(x),'nt')].concat(wa?[tc('','lt'),tc('','lt'),tc(tot(x),'mt')]:[]));
   rows.push([tc('Yellow = Multiple (paid for each time). Orange = combined work.'+(wa?' Claim "No" = recorded only, no money.':''),'I')]);mg.push(`A${rows.length}:${C(n-1)}${rows.length}`);
   S2.push({name:u.name,cols:wa?[7,10,50,14,24,8,8,12,14]:[7,10,50,14,24,8],rows,merges:mg,ht})});
- dl(`${wa?'Work_Claim':'Work_Report'}_All_Workers_${m}${wa?'_with_amount':'_works_only'}.xlsx`,XW.book(S2))}
+ dl(`${wa?'Work_Claim':'Work_Report'}_${ids.length>1?'All_Workers':U(ids[0]).name.replace(/\W+/g,'_')}${gSuf(g)}_${m}${wa?'_with_amount':'_works_only'}.xlsx`,XW.book(S2))}
 $('#lced').src=IMG.logo;const hh=()=>document.documentElement.style.setProperty('--hh',$('.top').offsetHeight+'px');addEventListener('resize',hh);$('#lced').onload=hh;hh();$('#fav').href=IMG.logo;
 boot();
 </script></body></html>
